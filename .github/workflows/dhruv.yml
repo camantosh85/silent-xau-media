@@ -1,0 +1,33 @@
+name: dhruv-transcripts
+on:
+  push:
+    branches: [dhruv-transcripts]
+    paths: ['.github/workflows/dhruv.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install yt-dlp
+        run: pip install -U yt-dlp
+      - name: Download captions and metadata
+        continue-on-error: true
+        run: |
+          mkdir -p dhruv && cd dhruv
+          yt-dlp --skip-download --write-subs --write-auto-subs --sub-langs "en.*,hi.*" --sub-format vtt \
+            --write-info-json --write-description --ignore-errors \
+            -o "%(upload_date)s_%(id)s_%(title).80B" \
+            "https://www.youtube.com/@dhruv.chaddha/videos" 2>&1 | tee ../log.txt
+      - name: Commit results
+        run: |
+          git config user.name "transcript-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add dhruv log.txt || true
+          git commit -m "Dhruv captions" || echo "nothing to commit"
+          git push
